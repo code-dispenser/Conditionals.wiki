@@ -231,5 +231,6 @@ var exampleTwo = new PredicateCondition<Customer>("ConditionOne", c => c.Custome
                     .OrElse(new PredicateCondition<Address>("ConditionThree", a => a.Country == "United Kingdom", "Failed the country condition")));
 ```
 
-The above taken from the demo project if used as input to the **PrintPrecedenceOrder** method would output: 
+The above taken from the demo project if used as input to the **PrintPrecedenceOrder** method would output:
+ 
 **(ConditionOne AndAlso (ConditionTwo OrElse ConditionThree))**
