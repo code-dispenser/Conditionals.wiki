@@ -158,7 +158,7 @@ The Rule class holds the failure value. Its ***BooleanConditions*** property, of
 
 ### Evaluators
 
-Condition evaluators are employed to assess and handle the information stored within each condition's ***ExpressionToEvaluate*** property, utilising the input data provided. For each condition, an evaluator will be retrieved from the cache. If the evaluator is not found in the cache, it will be created and subsequently added to the cache. An open generic evaluator will be
+Condition evaluators are used to assess and evaluate the instructions stored within each condition's ***ExpressionToEvaluate*** property, utilising the input data provided for the evaluation. For each condition, an evaluator will be retrieved from the cache. If the evaluator is not found in the cache, it will be created and subsequently added to the cache. An open generic evaluator will be
 closed with the conditions required data type (**TContext**).
 
 Custom evaluators can be created as open or closed generic types and registered accordingly with the engine. These evaluators 
