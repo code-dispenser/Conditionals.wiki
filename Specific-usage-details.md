@@ -9,8 +9,7 @@ Condition evaluators evaluate the text or expression stored within the respectiv
 marked as lambda predicates, the evaluator can simply use the compiled Func&lt;TContext,bool&gt; predicate stored in the ***CompiledPredicate*** property.
 
 If you require more control over a condition that uses a lambda predicate, or if you wish to use your own type of expressions and parsing 
-mechanism, and/or require dependency injection within the evaluator, you can create your own evaluator and register it with your chosen IOC container for dependency 
-injection and the [ConditionEngine](https://github.com/code-dispenser/Conditionals/blob/main/Source/Conditionals.Core/Areas/Engine/ConditionEngine.cs).
+mechanism, and/or require dependency injection within the evaluator, you can create your own evaluator and register it with your chosen IOC container and the [ConditionEngine](https://github.com/code-dispenser/Conditionals/blob/main/Source/Conditionals.Core/Areas/Engine/ConditionEngine.cs).
 
 #### Creating custom evaluators
 
@@ -60,11 +59,11 @@ Finally, the Condition will need to be given the name of the evaluator, which, d
 from either the condition engine's cache or your IOC container if registered for dependency injection.
 
 **Note:** To maintain consistency with the built-in evaluators, failure messages are set to **String.Empty** in successful evaluations. If an unhandled exception occurs 
-within your evaluator, the respective condition will catch the exception and create a [ConditionResult](https://github.com/code-dispenser/Conditionals/blob/main/Source/Conditionals.Core/Common/Models/ConditionResult.cs) with its ***IsSuccess*** property set to false, and adds the exception 
-to its List&lt;Exception&gt; ***Exceptions*** property. The failure message will use the condition's failure message without attempting any token 
+within your evaluator, the respective condition will catch the exception and create a [ConditionResult](https://github.com/code-dispenser/Conditionals/blob/main/Source/Conditionals.Core/Common/Models/ConditionResult.cs) with its ***IsSuccess*** property set to false, adding the exception 
+to its List&lt;Exception&gt; ***Exceptions*** property. The failure message will then be set with the condition's failure message without attempting any token 
 replacements. It is advisable to handle errors in your custom evaluators and return an evaluation result with its properties set to the desired values. 
 The [EvaluationResult](https://github.com/code-dispenser/Conditionals/blob/main/Source/Conditionals.Core/Common/Models/AllSimpleTypes.cs) has an optional ***Exception*** property that can be used to pass the exception along with the result back to the respective condition, which
-will add the exception to the ConditionResult ***Exceptions*** property, but honouring what was set in the ***IsSuccess*** property.
+will add the exception to the ConditionResult ***Exceptions*** property without altering the ***IsSuccess*** property that was provided.
 
 To see a working examples of both open and closed custom evaluators please see the demo project area [02 - Conditions/2c-Custom-Predicate-Conditions](https://github.com/code-dispenser/Conditionals/blob/main/Demos/Conditionals.Core.ConsoleDemos/Areas/02%20-%20Conditions/2c-Custom-Predicate-Conditions.cs) and [02 - Conditions/2d-Custom-Conditions](https://github.com/code-dispenser/Conditionals/blob/main/Demos/Conditionals.Core.ConsoleDemos/Areas/02%20-%20Conditions/2d-Custom-Conditions.cs).
 
@@ -87,6 +86,50 @@ or closed generic as described in the previous section.
 
 Please see the [Program.cs](https://github.com/code-dispenser/Conditionals/blob/main/Demos/Conditionals.Core.ConsoleDemos/Program.cs) file in the demo project that shows setting up the condition engine for dependency injection using either Autofac or the Microsoft container from the Microsoft.Extensions.DependencyInjection package.
 
+### Conditions for custom evaluators
+
+To use custom evaluators, you need to use either the [CustomPredicateCondition&lt;TContext&gt;](https://github.com/code-dispenser/Conditionals/blob/main/Source/Conditionals.Core/Areas/Conditions/PredicateConditions%5BT%5D.cs) or the [CustomCondition&lt;TContext&gt;](https://github.com/code-dispenser/Conditionals/blob/main/Source/Conditionals.Core/Areas/Conditions/CustomConditions%5BT%5D.cs) classes, both of which allow you to assign the name of the evaluator that you would like to use to perform the evaluation.
+
+#### [CustomPredicateCondition&lt;TContext&gt;](https://github.com/code-dispenser/Conditionals/blob/main/Source/Conditionals.Core/Areas/Conditions/PredicateConditions%5BT%5D.cs)
+
+This class uses and sets its type as using a lambda predicate expression. In addition to allowing you to assign the name of the evaluator to use, it also allows you to pass 
+additional data to the evaluator via its ***AdditionalInfo*** property, which is a **Dictionary&lt;string, string&gt;**.
+
+The code snippet below is taken from the demo project area [02 - Conditions/2c-Custom-Predicate-Conditions](https://github.com/code-dispenser/Conditionals/blob/main/Demos/Conditionals.Core.ConsoleDemos/Areas/02%20-%20Conditions/2c-Custom-Predicate-Conditions.cs) which uses an evaluator registered with the name **MyCustomPredicateEvaluator**:
+```c#
+Dictionary<string,string> additionalData = new() { ["KeyOne"] = "Value One", ["KeyTwo"] = "Value Two" };
+
+/*
+    * Conditions are evaluated using Evaluators, the built-in evaluators have the EvaluatorName property set automatically. For custom conditions you need
+    * to assign an Evaluator. For Custom conditions you will be using your own evaluator by implementing either the ConditionEvaluatorBase<TContext> abstract class or the 
+    * IConditionEvaluator<TContext> interface which the abstract class inherits. It is preferable to implement the abstract base class as it has a couple of useful methods for 
+    * the failure method token replacements instead of you creating your own (which you are free to do).
+*/
+var conditions = new CustomPredicateCondition<Customer>("CustomPredicateCondition", c => c.CustomerName == "SomeName", "Expected the Customer name to be \"SomeName\" but the value was @{CustomerName}",
+                                                                "MyCustomPredicateEvaluator", additionalData);
+
+var rule = new Rule<None>("WithCustomPredicateCondition", None.Value,new ConditionSet<None>("SetOne", None.Value, conditions));
+```
+
+#### [CustomCondition&lt;TContext&gt;](https://github.com/code-dispenser/Conditionals/blob/main/Source/Conditionals.Core/Areas/Conditions/CustomConditions%5BT%5D.cs)
+
+This class sets its condition type to that of a custom expression, which accepts a string for its constructor argument **expressionToEvaluate**. Your custom 
+evaluator will then need to interpret this value for its evaluation. The class also allows you to pass additional data to the evaluator via its ***AdditionalInfo*** 
+property, which is a **Dictionary&lt;string, string&gt;**.
+
+The code snippet below is taken from the demo project area [02 - Conditions/2d-Custom-Conditions](https://github.com/code-dispenser/Conditionals/blob/main/Demos/Conditionals.Core.ConsoleDemos/Areas/02%20-%20Conditions/2d-Custom-Conditions.cs) which uses an evaluator registered with the name **ProbeConditionEvaluator**:
+```c#
+/*
+    * Custom conditions allow you to specify free text in the ExpressionToEvaluate property in a format that your custom evaluators understands.
+    * You can use this and the Dictionary<string,string> AdditionalInfo property to pass instructions to your evaluator.
+    * 
+    * Please see the code in the ProbeConditionEvaluator.cs file 
+*/
+Dictionary<string, string> additionalInfo = new() { ["MeanValue"]="50", ["MinValue"]="20", ["MaxValue"]="80" };
+
+var probeCondition  = new CustomCondition<Probe>("ProbeValueCondition", "CalibrationTest", "Probe outside of expected norm", nameof(ProbeConditionEvaluator), additionalInfo);
+var probeRule       = new Rule<None>("ProbeRule", None.Value, new ConditionSet<None>("ProbeSet", None.Value, probeCondition));
+```
 
 
 ### Events and associated event handlers
