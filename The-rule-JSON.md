@@ -199,3 +199,42 @@ Below is the full [NestedConditionRule.json](https://github.com/code-dispenser/C
 ```
 As described in main areas & components section of the wiki, if the [condition precedence printer](https://github.com/code-dispenser/Conditionals/wiki/Main-areas-&-components#conditionprecedenceprinter) was supplied with the conditions that formed the above JSON ***BooleanConditions*** the output (using the condition names only option)
 would produce: **((ConditionOne AndAlso ConditionTwo) OrElse (ConditionThree AndAlso ConditionFour))**.
+
+### ValueTypeName, ContextTypeName & EventTypName properties
+
+#### ValueTypeName
+
+The ***ValueTypeName*** property holds the name of the system type that is used used for the value type of the success or failure value of a rule. It is employed as the type parameter for both the [Rule&lt;T&gt;](https://github.com/code-dispenser/Conditionals/blob/main/Source/Conditionals.Core/Areas/Rules/Rule%5BT%5D.cs) and [ConditionSet&lt;T&gt;](https://github.com/code-dispenser/Conditionals/blob/main/Source/Conditionals.Core/Areas/Conditions/ConditionSet%5BT%5D.cs) classes.
+
+The [ConditionEngine](https://github.com/code-dispenser/Conditionals/blob/main/Source/Conditionals.Core/Areas/Engine/ConditionEngine.cs) provides two methods for ingesting JSON data. The first method, **IngestRuleFromJson&lt;T&gt;**, expects a type parameter **T** and is used to ingest JSON data while specifying the type explicitly.
+
+The second method, **IngestRuleFromJson**, inspects the ***ValueTypeName*** property from the supplied JSON to determine the appropriate type. If a property value is found, it 
+appends "System" to the value and attempts to retrieve the corresponding system type using: `Type.GetType($"System.{valueType}", false, true)`.
+
+Both of the previously mentioned methods add the rule to the condition engine's internal cache. Additionally, there is a third method on the condition engine called 
+**RuleFromJson&lt;T&gt;**, which expects a type parameter. Unlike the other methods, this one does not add the rule to the cache. Instead, it converts the JSON into a 
+[Rule&lt;T&gt;](https://github.com/code-dispenser/Conditionals/blob/main/Source/Conditionals.Core/Areas/Rules/Rule%5BT%5D.cs) instance and returns it.
+
+### ContextTypeName
+
+The ***ContextTypeName*** property is used by the condition and its associated evaluator. Internally, both the full type name and the fully qualified type names are employed. When dealing with 
+JSON, you have the flexibility to use either the full type name, which is the default output by the [Rule&lt;T&gt;](https://github.com/code-dispenser/Conditionals/blob/main/Source/Conditionals.Core/Areas/Rules/Rule%5BT%5D.cs) **ToJsonString** method, or a derivative of it.
+
+For instance, in the provided JSON, some conditions use *'Conditionals.Core.ConsoleDemos.Common.Models.Customer'* for their ***ContextTypeName*** property. This 
+full type name is unique, and during the JSON conversion process, only one Customer object would be found. In such cases, since there is only one Customer object 
+in the assemblies, you could reduce this to just *'Models.Customer'* or simply *'Customer'*. The key point here is that you do not need to reference the full type name. As long as the system can find the type and the properties on that type match what the condition and evaluators expect, it's acceptable.
+
+If the system finds more than one type, it will take the first one, which may or may not be correct. The following code is used for the match on its internal list of assemblies:
+```c#
+var assemblyQualifiedName = assemblyTypeNames.Where(t => t.fullName.EndsWith(contextSearchName!)).FirstOrDefault().assemblyQualifiedName ?? String.Empty;
+```
+
+#### EventTypeName
+
+The ***EventTypeName*** property holds the value of the type of event associated with either the rule or condition ***EventDetails*** property. 
+Similar to the ***ContextTypeName***, you do not need to use the full type name. The system attempts to match not only based on the name but 
+also filters the types within the assemblies by those derived from either [RuleEventBase&lt;T&gt;](https://github.com/code-dispenser/Conditionals/blob/main/Source/Conditionals.Core/Areas/Events/RuleEventBase%5BT%5D.cs)  or [ConditionEventBase&lt;TContext&gt;](https://github.com/code-dispenser/Conditionals/blob/main/Source/Conditionals.Core/Areas/Events/ConditionEventBase%5BT%5D.cs).
+
+In one of the examples above, an ***EventTypeName*** had the value of *"Conditionals.Core.ConsoleDemos.Areas.JsonRules.CustomerConditionEvent"*. This 
+could have been reduced to just *"CustomerConditionEvent"*. The matching logic, excluding the aforementioned filter, is the same as for the context 
+type name.
